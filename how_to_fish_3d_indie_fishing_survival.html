@@ -1,0 +1,2461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HOW TO FISH — 3D Castaway Survival</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            overflow: hidden;
+            background: #1b2838;
+            font-family: 'Courier New', Courier, monospace;
+            color: #111;
+        }
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+
+        /* RETRO PSX / INDIE HARD-EDGED UI (NO GLASSMORPHISM, NO NEON GRADIENTS) */
+        .indie-box {
+            background: #f4ebd9;
+            border: 3px solid #111111;
+            box-shadow: 4px 4px 0px #111111;
+            color: #111111;
+        }
+        .indie-box-dark {
+            background: #1d1b18;
+            border: 3px solid #111111;
+            box-shadow: 4px 4px 0px #000000;
+            color: #f4ebd9;
+        }
+        .indie-btn {
+            background: #e6c229;
+            border: 3px solid #111111;
+            box-shadow: 3px 3px 0px #111111;
+            color: #111111;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            padding: 8px 16px;
+            font-size: 16px;
+            transition: transform 0.05s;
+        }
+        .indie-btn:hover {
+            background: #ffd633;
+        }
+        .indie-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px #111111;
+        }
+        .indie-btn:disabled {
+            background: #8c857b;
+            color: #444;
+            cursor: not-allowed;
+        }
+        .indie-btn-red {
+            background: #d9381e;
+            color: #fff;
+        }
+        .indie-btn-red:hover {
+            background: #f04429;
+        }
+        .indie-btn-green {
+            background: #3a9d23;
+            color: #fff;
+        }
+        .indie-btn-green:hover {
+            background: #47bd2b;
+        }
+
+        .impact-title {
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        /* HUD LAYER */
+        #hud {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* CROSSHAIR */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 18px;
+            height: 18px;
+            pointer-events: none;
+            z-index: 12;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #ffffff;
+            border: 1px solid #000000;
+        }
+        #crosshair::before {
+            top: 7px;
+            left: 0;
+            width: 18px;
+            height: 4px;
+        }
+        #crosshair::after {
+            top: 0;
+            left: 7px;
+            width: 4px;
+            height: 18px;
+        }
+
+        /* TOP LEFT STATS */
+        #top-left {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .stat-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            font-weight: bold;
+            font-size: 15px;
+        }
+        .hp-bar-outer {
+            width: 140px;
+            height: 16px;
+            background: #333;
+            border: 2px solid #111;
+        }
+        #hp-bar-fill {
+            width: 100%;
+            height: 100%;
+            background: #d9381e;
+            transition: width 0.15s;
+        }
+
+        /* TOP RIGHT GOAL & CONTROLS */
+        #top-right {
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+            max-width: 310px;
+        }
+
+        /* BOSS BAR */
+        #boss-hud {
+            display: none;
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: min(460px, 90vw);
+            padding: 8px 12px;
+            text-align: center;
+            z-index: 15;
+        }
+        #boss-hp-outer {
+            width: 100%;
+            height: 20px;
+            background: #222;
+            border: 2px solid #111;
+            margin-top: 4px;
+        }
+        #boss-hp-fill {
+            width: 100%;
+            height: 100%;
+            background: #d9381e;
+        }
+
+        /* CENTER BANNERS (BITE ALERT, TRICK SHOT, INTERACT PROMPT) */
+        #bite-banner {
+            display: none;
+            position: fixed;
+            top: 28%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-2deg);
+            background: #e6c229;
+            color: #111;
+            border: 4px solid #111;
+            box-shadow: 6px 6px 0 #111;
+            padding: 10px 24px;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            font-size: 32px;
+            letter-spacing: 2px;
+            text-align: center;
+            z-index: 16;
+        }
+        #trickshot-banner {
+            display: none;
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(3deg);
+            background: #d9381e;
+            color: #fff;
+            border: 4px solid #111;
+            box-shadow: 6px 6px 0 #111;
+            padding: 8px 20px;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            font-size: 28px;
+            letter-spacing: 1.5px;
+            z-index: 18;
+        }
+        #interact-prompt {
+            display: none;
+            position: fixed;
+            top: 56%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 14px;
+            font-weight: bold;
+            font-size: 14px;
+            z-index: 14;
+        }
+
+        /* CAST POWER BAR */
+        #cast-meter {
+            display: none;
+            position: fixed;
+            bottom: 105px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 240px;
+            padding: 6px;
+            text-align: center;
+        }
+        #cast-bar-outer {
+            width: 100%;
+            height: 16px;
+            background: #222;
+            border: 2px solid #111;
+            margin-top: 4px;
+        }
+        #cast-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: #3a9d23;
+        }
+
+        /* BOTTOM HOTBAR */
+        #hotbar {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            z-index: 15;
+        }
+        .slot {
+            width: 74px;
+            height: 74px;
+            background: #d8ccb8;
+            border: 3px solid #111;
+            box-shadow: 3px 3px 0 #111;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            padding: 4px;
+            text-align: center;
+        }
+        .slot.active {
+            background: #e6c229;
+            transform: translateY(-6px);
+            box-shadow: 4px 8px 0 #111;
+        }
+        .slot.locked {
+            background: #756e65;
+            color: #333;
+            opacity: 0.7;
+        }
+        .slot-key {
+            position: absolute;
+            top: 2px;
+            left: 5px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .slot-name {
+            font-family: 'Impact', 'Arial Black', sans-serif;
+            font-size: 13px;
+            line-height: 1.1;
+            margin-top: 8px;
+        }
+        .slot-sub {
+            font-size: 10px;
+            font-weight: bold;
+            margin-top: 2px;
+        }
+
+        /* KILLFEED / EVENT LOG */
+        #feed {
+            position: fixed;
+            bottom: 105px;
+            left: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            max-width: 320px;
+            pointer-events: none;
+        }
+        .feed-item {
+            background: rgba(17, 17, 17, 0.85);
+            color: #f4ebd9;
+            border-left: 4px solid #e6c229;
+            padding: 4px 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* DAMAGE / HITSTOP FLASH OVERLAY */
+        #screen-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.08s;
+        }
+
+        /* MODALS (START SCREEN, SHOP, GAMBLE, VICTORY / DEATH) */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            padding: 16px;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .modal-card {
+            width: min(560px, 95vw);
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        .shop-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            margin: 14px 0;
+        }
+        .shop-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #e8dcc5;
+            border: 2px solid #111;
+            padding: 8px 12px;
+            gap: 10px;
+        }
+        .kbd {
+            background: #111;
+            color: #f4ebd9;
+            padding: 1px 5px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        /* MOBILE TOUCH CONTROLS */
+        #touch-controls {
+            display: none;
+            position: fixed;
+            bottom: 98px;
+            right: 14px;
+            gap: 8px;
+            z-index: 16;
+        }
+        @media (pointer: coarse) {
+            #touch-controls {
+                display: flex;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="screen-flash"></div>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div id="crosshair"></div>
+
+        <!-- Top Left: HP, Cash, Cooler Bag -->
+        <div id="top-left">
+            <div class="indie-box stat-row">
+                <span>HP</span>
+                <div class="hp-bar-outer"><div id="hp-bar-fill"></div></div>
+                <span id="hp-text">100</span>
+            </div>
+            <div class="indie-box stat-row">
+                <span>CASH:</span>
+                <span id="cash-text" style="color:#267314; font-size:18px;">$25</span>
+                <span style="margin-left:8px;">COOLER:</span>
+                <span id="cooler-text">0 fish ($0)</span>
+            </div>
+            <div class="indie-box stat-row" style="font-size:13px;">
+                <span>ROD: <strong id="rod-name-text">Driftwood Stick</strong></span>
+                <span style="margin-left:8px;">AMMO: <strong id="ammo-text">12</strong></span>
+            </div>
+        </div>
+
+        <!-- Top Right: Escape Goal & Controls Hint -->
+        <div id="top-right">
+            <div class="indie-box" style="padding: 8px 12px; width: 100%;">
+                <div class="impact-title" style="font-size:16px; border-bottom:2px solid #111; padding-bottom:3px; margin-bottom:5px;">
+                    BOAT ESCAPE GOAL
+                </div>
+                <div style="font-size:12px; font-weight:bold; line-height:1.4;">
+                    1. Cast rod into sea &amp; yank fish onto beach.<br>
+                    2. Whack/shoot flopping fish before they escape!<br>
+                    3. Collect &amp; sell at Shack for <strong>$1,500</strong> Boat Parts.
+                </div>
+            </div>
+            <div class="indie-box-dark" style="padding: 6px 10px; font-size:11px; line-height:1.4;">
+                <span class="kbd">WASD</span> Move &bull; <span class="kbd">SPACE</span> Jump &bull; <span class="kbd">SHIFT</span> Sprint<br>
+                <span class="kbd">L-CLICK</span> Use/Shoot &bull; <span class="kbd">R-CLICK / Q E</span> Look<br>
+                <span class="kbd">1-5</span> Weapons &bull; <span class="kbd">E</span> Interact &bull; <span class="kbd">M</span> Mute
+            </div>
+        </div>
+
+        <!-- Boss Health Bar -->
+        <div id="boss-hud" class="indie-box">
+            <div class="impact-title" id="boss-name-text" style="font-size:20px; color:#d9381e;">
+                BOSS: MUTATED KING CRAB
+            </div>
+            <div id="boss-hp-outer"><div id="boss-hp-fill"></div></div>
+        </div>
+
+        <!-- Center Alerts -->
+        <div id="bite-banner">! BITE ! MASH CLICK TO YANK!</div>
+        <div id="trickshot-banner">AIRBORNE TRICK SHOT! 2X CASH!</div>
+        <div id="interact-prompt" class="indie-box">[E] INTERACT</div>
+
+        <!-- Cast Meter -->
+        <div id="cast-meter" class="indie-box">
+            <div class="impact-title" style="font-size:14px;">CAST POWER — RELEASE TO THROW</div>
+            <div id="cast-bar-outer"><div id="cast-bar-fill"></div></div>
+        </div>
+
+        <!-- Event Feed -->
+        <div id="feed"></div>
+
+        <!-- Touch Fallback Buttons -->
+        <div id="touch-controls" class="interactive">
+            <button id="touch-interact" class="indie-btn">[E] USE</button>
+            <button id="touch-action" class="indie-btn indie-btn-red">FIRE / CAST</button>
+        </div>
+
+        <!-- Bottom 5-Slot Hotbar -->
+        <div id="hotbar" class="interactive">
+            <div class="slot active" data-slot="0">
+                <span class="slot-key">[1]</span>
+                <div class="slot-name">FISHING<br>ROD</div>
+                <div class="slot-sub" id="slot0-sub">LV.1</div>
+            </div>
+            <div class="slot" data-slot="1">
+                <span class="slot-key">[2]</span>
+                <div class="slot-name">RUSTY<br>PADDLE</div>
+                <div class="slot-sub">LAUNCH</div>
+            </div>
+            <div class="slot locked" data-slot="2">
+                <span class="slot-key">[3]</span>
+                <div class="slot-name">FLINTLOCK<br>PISTOL</div>
+                <div class="slot-sub" id="slot2-sub">$60</div>
+            </div>
+            <div class="slot locked" data-slot="3">
+                <span class="slot-key">[4]</span>
+                <div class="slot-name">BOOM<br>STICK</div>
+                <div class="slot-sub" id="slot3-sub">$180</div>
+            </div>
+            <div class="slot locked" data-slot="4">
+                <span class="slot-key">[5]</span>
+                <div class="slot-name">SNIPER<br>RIFLE</div>
+                <div class="slot-sub" id="slot4-sub">$350</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- START / TITLE MODAL -->
+    <div id="start-modal" class="modal-backdrop">
+        <div class="indie-box modal-card" style="text-align:center;">
+            <div style="background:#d9381e; color:#fff; border:3px solid #111; display:inline-block; padding:3px 10px; font-weight:bold; font-size:12px; margin-bottom:8px;">
+                CASTAWAY SURVIVAL EDITION
+            </div>
+            <h1 class="impact-title" style="font-size:48px; line-height:1; margin-bottom:10px;">
+                HOW TO FISH
+            </h1>
+            <p style="font-size:14px; font-weight:bold; line-height:1.5; margin-bottom:14px; text-align:left; background:#e8dcc5; border:2px solid #111; padding:12px;">
+                You drank 14 warm sodas and crashed your speedboat onto a cursed tropical sandbar.<br><br>
+                &bull; <strong>STEP 1:</strong> Walk onto the pier and cast your rod (<span class="kbd">Hold Click</span>).<br>
+                &bull; <strong>STEP 2:</strong> Yank fish onto the beach. <em>Warning: Fish do NOT die politely—they flop toward the sea or bite your ankles!</em><br>
+                &bull; <strong>STEP 3:</strong> Switch to your Paddle (<span class="kbd">2</span>) or Guns (<span class="kbd">3-5</span>) to execute the catch. Hit fish mid-air for <strong>2X TRICK SHOT CASH</strong>!<br>
+                &bull; <strong>STEP 4:</strong> Sell fish at the Shack, gamble at the Barrel, summon Bosses at the Gong, and buy <strong>Boat Repair Parts ($1,500)</strong> to escape!
+            </p>
+            <button id="btn-play" class="indie-btn indie-btn-green" style="font-size:24px; padding:12px 32px; width:100%;">
+                WAKE UP ON BEACH
+            </button>
+        </div>
+    </div>
+
+    <!-- SHOP SHACK MODAL -->
+    <div id="shop-modal" class="modal-backdrop hidden">
+        <div class="indie-box modal-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #111; padding-bottom:8px;">
+                <h2 class="impact-title" style="font-size:28px;">CAPT. BARNACLE'S SHACK</h2>
+                <button id="btn-close-shop" class="indie-btn indie-btn-red" style="padding:4px 10px;">X</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; background:#e8dcc5; border:2px solid #111; padding:8px;">
+                <div>
+                    <strong>YOUR CASH:</strong> <span id="shop-cash" style="color:#267314; font-size:18px; font-weight:bold;">$0</span><br>
+                    <span id="shop-cooler-info" style="font-size:12px;">Cooler: 0 fish ($0)</span>
+                </div>
+                <button id="btn-sell-all" class="indie-btn indie-btn-green">SELL ALL FISH</button>
+            </div>
+            <div id="shop-items-list" class="shop-grid"></div>
+        </div>
+    </div>
+
+    <!-- GAMBLING BARREL MODAL -->
+    <div id="gamble-modal" class="modal-backdrop hidden">
+        <div class="indie-box modal-card" style="text-align:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #111; padding-bottom:8px;">
+                <h2 class="impact-title" style="font-size:26px;">SHADY DICE BARREL</h2>
+                <button id="btn-close-gamble" class="indie-btn indie-btn-red" style="padding:4px 10px;">X</button>
+            </div>
+            <p style="font-size:13px; font-weight:bold; margin:12px 0;">
+                Roll <strong>4, 5, or 6</strong> on the wooden die to <strong>DOUBLE YOUR WAGER</strong>!<br>
+                Roll 1, 2, or 3 and Capt. Barnacle pockets your cash.
+            </p>
+            <div id="dice-display" style="font-family:'Impact',sans-serif; font-size:56px; background:#e8dcc5; border:3px solid #111; width:100px; height:100px; line-height:94px; margin:10px auto;">
+                ?
+            </div>
+            <div id="gamble-result-text" style="font-weight:bold; font-size:15px; min-height:22px; margin-bottom:12px;">
+                Your Cash: $25
+            </div>
+            <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+                <button class="indie-btn gamble-bet-btn" data-bet="25">BET $25</button>
+                <button class="indie-btn gamble-bet-btn" data-bet="100">BET $100</button>
+                <button class="indie-btn indie-btn-red gamble-bet-btn" data-bet="half">BET HALF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY / GAME OVER MODAL -->
+    <div id="end-modal" class="modal-backdrop hidden">
+        <div class="indie-box modal-card" style="text-align:center;">
+            <h1 id="end-title" class="impact-title" style="font-size:44px; color:#3a9d23;">BOAT REPAIRED!</h1>
+            <p id="end-desc" style="font-size:15px; font-weight:bold; margin:12px 0; line-height:1.5;">
+                You duct-taped the hull and refueled the outboard motor! You can escape the island now—or stay to hunt the Island Bosses!
+            </p>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:16px;">
+                <button id="btn-keep-playing" class="indie-btn indie-btn-green">KEEP HUNTING BOSSES</button>
+                <button id="btn-restart" class="indie-btn">NEW RUN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * HOW TO FISH — 3D Indie Physics-Comedy Fishing Survival
+     * ============================================================================
+     * Architecture:
+     * 1. SoundFX: Raw retro Web Audio API synthesizer (cast whoosh, water splash,
+     *    bite alarm, wet flop slap, paddle bonk, pistol/shotgun/sniper blasts,
+     *    cash register cha-ching, dice clatter, boss gong, player hurt).
+     * 2. TextureFactory: Procedural PSX-style crisp canvas textures (sand, wood
+     *    planks, turquoise water, diegetic 3D signs).
+     * 3. GameWorld: Full 3D low-poly tropical castaway island with first-person
+     *    WASD movement, jump, sprint, PointerLock + Right-Click drag + Q/E camera,
+     *    3D viewmodel (rod, paddle, flintlock, boomstick, sniper), animated ocean,
+     *    pier, fish shack, NPC shopkeeper, gambling barrel, boss gong, and wrecked boat.
+     * 4. Entity & Physics System: Real-time 3D flopping/bouncing fish physics on
+     *    sand, hostile land-charging fish, Shiny 3x variants, airborne trick-shot
+     *    detection, hitstop freeze frames, screen shake, and Island Boss fights.
+     */
+
+    // ============================================================================
+    // 1. PROCEDURAL RETRO WEB AUDIO ENGINE
+    // ============================================================================
+    class SoundFX {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+        init() {
+            if (!this.ctx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) this.ctx = new AC();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        }
+        toggleMute() {
+            this.muted = !this.muted;
+            return this.muted;
+        }
+        noiseBurst(duration, filterType, startFreq, endFreq, vol) {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const len = Math.floor(this.ctx.sampleRate * duration);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.4);
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const flt = this.ctx.createBiquadFilter();
+            flt.type = filterType;
+            flt.frequency.setValueAtTime(startFreq, now);
+            flt.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            src.connect(flt);
+            flt.connect(gain);
+            gain.connect(this.ctx.destination);
+            src.start(now);
+        }
+        tone(type, f1, f2, duration, vol, delay = 0) {
+            if (this.muted) return;
+            this.init();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(30, f2), now + duration);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.02);
+        }
+        playCast() {
+            this.noiseBurst(0.28, 'bandpass', 320, 1100, 0.25);
+        }
+        playSplash() {
+            this.noiseBurst(0.42, 'lowpass', 1500, 180, 0.35);
+            this.tone('sine', 280, 95, 0.16, 0.2);
+        }
+        playBite() {
+            this.playSplash();
+            this.tone('square', 660, 880, 0.09, 0.18, 0.0);
+            this.tone('square', 880, 1175, 0.12, 0.18, 0.09);
+        }
+        playYank() {
+            this.tone('triangle', 220, 520, 0.11, 0.15);
+        }
+        playFlop() {
+            this.noiseBurst(0.09, 'lowpass', 700, 150, 0.16);
+            this.tone('sine', 160, 75, 0.08, 0.14);
+        }
+        playPaddleBonk() {
+            this.tone('triangle', 340, 110, 0.14, 0.35);
+            this.noiseBurst(0.08, 'bandpass', 900, 300, 0.22);
+        }
+        playGunshot(kind) {
+            if (kind === 'pistol') {
+                this.noiseBurst(0.24, 'lowpass', 2400, 160, 0.45);
+                this.tone('sawtooth', 260, 55, 0.18, 0.35);
+            } else if (kind === 'shotgun') {
+                this.noiseBurst(0.45, 'lowpass', 1900, 90, 0.65);
+                this.tone('sawtooth', 160, 38, 0.32, 0.5);
+            } else if (kind === 'sniper') {
+                this.noiseBurst(0.55, 'bandpass', 3200, 120, 0.65);
+                this.tone('square', 420, 48, 0.35, 0.45);
+            }
+        }
+        playTrickShot() {
+            this.tone('square', 587, 587, 0.08, 0.22, 0.0);
+            this.tone('square', 880, 880, 0.08, 0.22, 0.08);
+            this.tone('square', 1175, 1318, 0.22, 0.25, 0.16);
+        }
+        playCash() {
+            this.tone('triangle', 987, 987, 0.08, 0.22, 0.0);
+            this.tone('triangle', 1318, 1318, 0.28, 0.25, 0.08);
+        }
+        playDice() {
+            for (let i = 0; i < 4; i++) {
+                this.tone('square', 300 + i * 70, 150, 0.04, 0.15, i * 0.07);
+            }
+        }
+        playGong() {
+            this.tone('sine', 110, 98, 1.4, 0.45, 0);
+            this.tone('triangle', 221, 195, 1.1, 0.25, 0);
+            this.tone('sine', 332, 290, 0.8, 0.15, 0);
+        }
+        playHurt() {
+            this.tone('sawtooth', 180, 75, 0.22, 0.35);
+        }
+    }
+
+    // ============================================================================
+    // 2. PROCEDURAL LOW-POLY TEXTURES & FISH ROSTER
+    // ============================================================================
+    function makePixelTexture(baseColor, speckle1, speckle2, plankMode = false) {
+        const c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, 64, 64);
+
+        if (plankMode) {
+            ctx.fillStyle = speckle1;
+            for (let y = 0; y < 64; y += 16) {
+                ctx.fillRect(0, y, 64, 2);
+            }
+            ctx.fillStyle = speckle2;
+            for (let i = 0; i < 40; i++) {
+                ctx.fillRect(Math.random() * 60, Math.random() * 60, 6, 2);
+            }
+        } else {
+            for (let i = 0; i < 160; i++) {
+                ctx.fillStyle = i % 2 === 0 ? speckle1 : speckle2;
+                ctx.fillRect(Math.floor(Math.random() * 32) * 2, Math.floor(Math.random() * 32) * 2, 2, 2);
+            }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        return tex;
+    }
+
+    function makeSignTexture(title, subtitle, bg = '#e8dcc5') {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(5, 5, 246, 118);
+
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold 34px Impact, Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 128, 56);
+
+        ctx.font = 'bold 20px Courier New, monospace';
+        ctx.fillStyle = '#8b1e10';
+        ctx.fillText(subtitle, 128, 96);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        return tex;
+    }
+
+    const FISH_TYPES = [
+        {
+            id: 'sardine',
+            name: 'Goofy Sardine',
+            hp: 15,
+            value: 15,
+            hostile: false,
+            speed: 3.6,
+            flopForce: 5.5,
+            scale: 0.75,
+            color: 0x60a5fa,
+            accent: 0xe2e8f0
+        },
+        {
+            id: 'puffer',
+            name: 'Angry Pufferfish',
+            hp: 30,
+            value: 30,
+            hostile: false,
+            speed: 2.8,
+            flopForce: 7.2,
+            scale: 1.05,
+            color: 0xfacc15,
+            accent: 0xfef08a
+        },
+        {
+            id: 'piranha',
+            name: 'Ankle-Biter Piranha',
+            hp: 35,
+            value: 45,
+            hostile: true,
+            damage: 12,
+            speed: 5.2,
+            flopForce: 6.8,
+            scale: 0.95,
+            color: 0xdc2626,
+            accent: 0xfca5a5
+        },
+        {
+            id: 'crab',
+            name: 'Pinchy Beach Crab',
+            hp: 50,
+            value: 65,
+            hostile: true,
+            damage: 16,
+            speed: 4.8,
+            flopForce: 5.0,
+            scale: 1.15,
+            color: 0xea580c,
+            accent: 0xfdba74
+        },
+        {
+            id: 'swordfish',
+            name: 'Turbo Swordfish',
+            hp: 65,
+            value: 110,
+            hostile: false,
+            speed: 5.8,
+            flopForce: 8.5,
+            scale: 1.45,
+            color: 0x0284c7,
+            accent: 0xbae6fd
+        },
+        {
+            id: 'hammerhead',
+            name: 'Land Hammerhead',
+            hp: 95,
+            value: 165,
+            hostile: true,
+            damage: 24,
+            speed: 5.6,
+            flopForce: 7.8,
+            scale: 1.65,
+            color: 0x475569,
+            accent: 0xcbd5e1
+        }
+    ];
+
+    const ROD_TIERS = [
+        { name: 'Driftwood Stick', yankNeeded: 5, shinyBonus: 0.12, rareBonus: 0 },
+        { name: 'Fiberglass Rod', yankNeeded: 3, shinyBonus: 0.22, rareBonus: 1 },
+        { name: 'Pro Carbon Rod', yankNeeded: 2, shinyBonus: 0.35, rareBonus: 2 }
+    ];
+
+    // ============================================================================
+    // 3. MAIN 3D GAME ENGINE & CONTROLLER
+    // ============================================================================
+    class HowToFishGame {
+        constructor() {
+            this.sfx = new SoundFX();
+
+            // Player & Economy State
+            this.hp = 100;
+            this.maxHp = 100;
+            this.cash = 25;
+            this.cooler = []; // [{ name, value, shiny }]
+            this.rodTier = 0;
+            this.unlockedSlots = [true, true, false, false, false];
+            this.activeSlot = 0;
+            this.ammo = 12;
+            this.boatRepaired = false;
+
+            // Player Physics & Camera
+            this.playerPos = new THREE.Vector3(0, 1.8, 6);
+            this.playerVel = new THREE.Vector3();
+            this.yaw = Math.PI; // Facing -Z (towards pier & ocean)
+            this.pitch = -0.08;
+            this.onGround = true;
+
+            // Input State
+            this.keys = {};
+            this.isMouseDown = false;
+            this.isRightDragging = false;
+            this.lastMouse = { x: 0, y: 0 };
+
+            // Fishing State: 'IDLE', 'CHARGING', 'CASTING', 'WAITING', 'BITING'
+            this.fishState = 'IDLE';
+            this.castPower = 0;
+            this.bobberPos = new THREE.Vector3();
+            this.bobberStart = new THREE.Vector3();
+            this.bobberTarget = new THREE.Vector3();
+            this.bobberFlightT = 0;
+            this.waitTimer = 0;
+            this.yankProgress = 0;
+            this.yankTarget = 5;
+            this.biteTimeout = 0;
+
+            // Active Entities
+            this.landFish = [];     // Live flopping/hostile fish on island
+            this.lootDrops = [];    // Defeated fish ready to bag
+            this.projectiles = [];  // Visual bullet tracers & particles
+            this.boss = null;       // Active Island Boss
+            this.bossIndex = 0;
+
+            // Juice: Hitstop & Screen Shake
+            this.hitstopTimer = 0;
+            this.shakeIntensity = 0;
+            this.viewmodelRecoil = 0;
+
+            this.setupThree();
+            this.buildIsland();
+            this.buildViewmodels();
+            this.bindEvents();
+            this.updateHUD();
+            this.renderShop();
+
+            this.lastTime = performance.now();
+            requestAnimationFrame((t) => this.loop(t));
+        }
+
+        setupThree() {
+            const canvas = document.getElementById('game-canvas');
+            this.scene = new THREE.Scene();
+            this.scene.background = new THREE.Color(0x6ec6ff);
+            this.scene.fog = new THREE.Fog(0x6ec6ff, 45, 145);
+
+            this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 200);
+            this.camera.rotation.order = 'YXZ';
+
+            this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+
+            // Crisp sunlit lighting
+            const hemi = new THREE.HemisphereLight(0xfffbeb, 0x3b82f6, 0.9);
+            this.scene.add(hemi);
+
+            const sun = new THREE.DirectionalLight(0xfff7ed, 1.15);
+            sun.position.set(25, 45, 20);
+            this.scene.add(sun);
+
+            window.addEventListener('resize', () => {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        buildIsland() {
+            // Textures
+            const sandTex = makePixelTexture('#f3d285', '#e4be6a', '#fae1a5');
+            sandTex.repeat.set(16, 16);
+            const grassTex = makePixelTexture('#4d9e38', '#3c802b', '#62b84b');
+            grassTex.repeat.set(8, 8);
+            const woodTex = makePixelTexture('#8b5a2b', '#5c3818', '#a36d39', true);
+            woodTex.repeat.set(2, 6);
+            const waterTex = makePixelTexture('#1ca3ec', '#1484c4', '#38bdf8');
+            waterTex.repeat.set(32, 32);
+
+            // 1. Ocean Plane
+            const oceanGeo = new THREE.PlaneGeometry(260, 260, 48, 48);
+            oceanGeo.rotateX(-Math.PI / 2);
+            const oceanMat = new THREE.MeshLambertMaterial({
+                map: waterTex,
+                flatShading: true
+            });
+            this.oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            this.oceanMesh.position.y = -0.15;
+            this.scene.add(this.oceanMesh);
+
+            // 2. Main Sandy Castaway Island (Radius ~18)
+            const islandGeo = new THREE.CylinderGeometry(16, 21, 2.2, 18);
+            const islandMat = new THREE.MeshLambertMaterial({ map: sandTex, flatShading: true });
+            const islandMesh = new THREE.Mesh(islandGeo, islandMat);
+            islandMesh.position.set(0, -0.8, 6);
+            this.scene.add(islandMesh);
+
+            // Grassy Central Mound
+            const grassGeo = new THREE.CylinderGeometry(9.5, 12.5, 1.1, 14);
+            const grassMat = new THREE.MeshLambertMaterial({ map: grassTex, flatShading: true });
+            const grassMesh = new THREE.Mesh(grassGeo, grassMat);
+            grassMesh.position.set(0, 0.25, 9);
+            this.scene.add(grassMesh);
+
+            // 3. Wooden Fishing Pier extending North (-Z) into the sea
+            const pierGroup = new THREE.Group();
+            const woodMat = new THREE.MeshLambertMaterial({ map: woodTex, flatShading: true });
+            const darkWoodMat = new THREE.MeshLambertMaterial({ color: 0x4a2e14, flatShading: true });
+
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 15), woodMat);
+            deck.position.set(0, 0.55, -13.5);
+            pierGroup.add(deck);
+
+            // Pier Support Pilings
+            for (let z = -7; z >= -20; z -= 3.2) {
+                [-1.4, 1.4].forEach(x => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 2.6, 7), darkWoodMat);
+                    post.position.set(x, -0.3, z);
+                    pierGroup.add(post);
+                });
+            }
+            this.scene.add(pierGroup);
+
+            // 4. Interactable Stations
+            this.interactables = [];
+
+            // A) FISH SHACK & SELL CRATE (East side of island)
+            const shackGroup = new THREE.Group();
+            shackGroup.position.set(8.5, 0.3, 6.5);
+            shackGroup.rotation.y = -0.55;
+
+            const walls = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.0, 3.6), woodMat);
+            walls.position.y = 1.5;
+            shackGroup.add(walls);
+
+            const roof = new THREE.Mesh(
+                new THREE.ConeGeometry(3.6, 1.6, 4),
+                new THREE.MeshLambertMaterial({ color: 0xb91c1c, flatShading: true })
+            );
+            roof.position.y = 3.7;
+            roof.rotation.y = Math.PI / 4;
+            shackGroup.add(roof);
+
+            // Shack Sign
+            const shackSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 1.2, 0.15),
+                new THREE.MeshBasicMaterial({ map: makeSignTexture('FISH SHACK', 'SELL & UPGRADE') })
+            );
+            shackSign.position.set(0, 2.7, 1.9);
+            shackGroup.add(shackSign);
+
+            // Goofy Low-Poly Bean/Peanut Shopkeeper NPC with Googly Eyes & Bucket Hat
+            const npc = new THREE.Group();
+            npc.position.set(-2.6, 0, 1.2);
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.55, 1.5, 8),
+                new THREE.MeshLambertMaterial({ color: 0xfdba74, flatShading: true })
+            );
+            body.position.y = 0.85;
+            npc.add(body);
+
+            // Bucket Hat
+            const hatBrim = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.75, 0.75, 0.08, 10),
+                new THREE.MeshLambertMaterial({ color: 0xfacc15, flatShading: true })
+            );
+            hatBrim.position.y = 1.65;
+            const hatTop = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.5, 0.45, 10),
+                new THREE.MeshLambertMaterial({ color: 0xfacc15, flatShading: true })
+            );
+            hatTop.position.y = 1.88;
+            npc.add(hatBrim, hatTop);
+
+            // Googly Eyes
+            [-0.18, 0.18].forEach((ex, i) => {
+                const eyeWhite = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.14, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                eyeWhite.position.set(ex, 1.38, 0.44);
+                const pupil = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.06, 6, 6),
+                    new THREE.MeshBasicMaterial({ color: 0x111111 })
+                );
+                pupil.position.set(ex + (i === 0 ? 0.03 : -0.03), 1.38 + (i === 0 ? 0.03 : -0.02), 0.56);
+                npc.add(eyeWhite, pupil);
+            });
+            shackGroup.add(npc);
+            this.npcMesh = npc;
+
+            // Sell Crate right next to shack
+            const crate = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 1.0, 1.4),
+                new THREE.MeshLambertMaterial({ color: 0xd97706, flatShading: true })
+            );
+            crate.position.set(-2.6, 0.5, 2.7);
+            shackGroup.add(crate);
+
+            this.scene.add(shackGroup);
+            this.interactables.push({
+                id: 'shop',
+                pos: new THREE.Vector3(6.8, 1, 8.2),
+                radius: 3.8,
+                prompt: '[E] OPEN FISH SHACK (SELL & SHOP)'
+            });
+
+            // B) SHADY GAMBLING BARREL (West side of beach)
+            const barrelGroup = new THREE.Group();
+            barrelGroup.position.set(-7.5, 0.3, 5.5);
+            const barrel = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.75, 0.68, 1.4, 10),
+                new THREE.MeshLambertMaterial({ color: 0x78350f, flatShading: true })
+            );
+            barrel.position.y = 0.7;
+            barrelGroup.add(barrel);
+
+            this.worldDie = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.55, 0.55),
+                new THREE.MeshBasicMaterial({ map: makeSignTexture('2X', 'DICE', '#ffffff') })
+            );
+            this.worldDie.position.y = 1.85;
+            barrelGroup.add(this.worldDie);
+
+            const gambleSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.2, 0.9, 0.12),
+                new THREE.MeshBasicMaterial({ map: makeSignTexture('GAMBLE', '2X PAYOUT') })
+            );
+            gambleSign.position.set(0, 2.6, 0);
+            gambleSign.rotation.y = 0.6;
+            barrelGroup.add(gambleSign);
+            this.scene.add(barrelGroup);
+
+            this.interactables.push({
+                id: 'gamble',
+                pos: new THREE.Vector3(-7.5, 1, 5.5),
+                radius: 3.2,
+                prompt: '[E] GAMBLE AT DICE BARREL'
+            });
+
+            // C) BRASS BOSS GONG (At the end of the Pier)
+            const gongGroup = new THREE.Group();
+            gongGroup.position.set(1.35, 0.65, -19.5);
+            const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.1, 0.14), darkWoodMat);
+            frameL.position.set(-0.6, 1.05, 0);
+            const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.1, 0.14), darkWoodMat);
+            frameR.position.set(0.6, 1.05, 0);
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.16), darkWoodMat);
+            frameTop.position.set(0, 2.1, 0);
+            const gongDisc = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.52, 0.52, 0.08, 14),
+                new THREE.MeshLambertMaterial({ color: 0xf59e0b, flatShading: true })
+            );
+            gongDisc.rotation.x = Math.PI / 2;
+            gongDisc.position.set(0, 1.25, 0);
+            gongGroup.add(frameL, frameR, frameTop, gongDisc);
+            this.scene.add(gongGroup);
+
+            this.interactables.push({
+                id: 'gong',
+                pos: new THREE.Vector3(1.35, 1.2, -19.5),
+                radius: 3.0,
+                prompt: '[E] STRIKE GONG (SUMMON ISLAND BOSS)'
+            });
+
+            // D) CRASHED SPEEDBOAT ON SOUTH BEACH
+            const boatGroup = new THREE.Group();
+            boatGroup.position.set(0, 0.35, 16.5);
+            boatGroup.rotation.set(0.12, 0.35, -0.18);
+            const hull = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.9, 5.2),
+                new THREE.MeshLambertMaterial({ color: 0xef4444, flatShading: true })
+            );
+            const deckBoat = new THREE.Mesh(
+                new THREE.BoxGeometry(2.2, 0.3, 4.6),
+                new THREE.MeshLambertMaterial({ color: 0xf8fafc, flatShading: true })
+            );
+            deckBoat.position.y = 0.45;
+            const boatSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 1.0, 0.15),
+                new THREE.MeshBasicMaterial({ map: makeSignTexture('WRECKED BOAT', 'FIX FOR $1,500') })
+            );
+            boatSign.position.set(0, 1.7, -1.5);
+            boatSign.rotation.y = Math.PI;
+            boatGroup.add(hull, deckBoat, boatSign);
+            this.scene.add(boatGroup);
+
+            this.interactables.push({
+                id: 'boat',
+                pos: new THREE.Vector3(0, 1, 16.5),
+                radius: 3.6,
+                prompt: '[E] INSPECT / REPAIR BOAT ($1,500 AT SHACK)'
+            });
+
+            // 5. Low-Poly Palm Trees & Beach Rocks
+            const palmLocations = [
+                [-5, 12], [6, 13], [-10, 1], [11, 0], [-2, 13.5], [10, 11]
+            ];
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f, flatShading: true });
+            const leafMat = new THREE.MeshLambertMaterial({ color: 0x22c55e, flatShading: true });
+
+            palmLocations.forEach(([px, pz]) => {
+                const palm = new THREE.Group();
+                palm.position.set(px, 0.3, pz);
+                const h = 4.5 + Math.random() * 1.8;
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, h, 6), trunkMat);
+                trunk.position.y = h / 2;
+                trunk.rotation.z = (Math.random() - 0.5) * 0.25;
+                palm.add(trunk);
+
+                for (let f = 0; f < 5; f++) {
+                    const frond = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 2.2), leafMat);
+                    frond.position.set(0, h, 0);
+                    frond.rotation.y = (f / 5) * Math.PI * 2;
+                    frond.rotation.x = 0.45;
+                    frond.translateZ(1.0);
+                    palm.add(frond);
+                }
+                this.scene.add(palm);
+            });
+
+            // Rocks
+            const rockMat = new THREE.MeshLambertMaterial({ color: 0x64748b, flatShading: true });
+            [[-11, -3, 1.4], [12, -4, 1.6], [-12, 11, 1.8], [13, 8, 1.3]].forEach(([rx, rz, rs]) => {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+                rock.position.set(rx, 0.3, rz);
+                this.scene.add(rock);
+            });
+
+            // 6. Bobber & Fishing Line in 3D World
+            this.bobberMesh = new THREE.Group();
+            const bTop = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            const bBot = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            bBot.position.y = -0.06;
+            this.bobberMesh.add(bTop, bBot);
+            this.bobberMesh.visible = false;
+            this.scene.add(this.bobberMesh);
+
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(), new THREE.Vector3()
+            ]);
+            this.lineMesh = new THREE.Line(
+                lineGeo,
+                new THREE.LineBasicMaterial({ color: 0xffffff })
+            );
+            this.lineMesh.visible = false;
+            this.lineMesh.frustumCulled = false;
+            this.scene.add(this.lineMesh);
+        }
+
+        buildViewmodels() {
+            // Attach 1st-person weapon/rod models to camera
+            this.vmGroup = new THREE.Group();
+            this.vmGroup.position.set(0.45, -0.38, -0.75);
+            this.camera.add(this.vmGroup);
+            this.scene.add(this.camera);
+
+            this.viewmodels = [];
+
+            // 0: Fishing Rod
+            const rod = new THREE.Group();
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.015, 0.032, 1.6, 6),
+                new THREE.MeshLambertMaterial({ color: 0x92400e, flatShading: true })
+            );
+            pole.rotation.x = -Math.PI / 2.6;
+            pole.position.set(0, 0.35, -0.55);
+            rod.add(pole);
+            this.rodTipLocal = new THREE.Vector3(0, 0.92, -1.25);
+            this.vmGroup.add(rod);
+            this.viewmodels.push(rod);
+
+            // 1: Rusty Paddle
+            const paddle = new THREE.Group();
+            const shaft = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6),
+                new THREE.MeshLambertMaterial({ color: 0x78350f, flatShading: true })
+            );
+            shaft.rotation.x = -Math.PI / 3;
+            shaft.position.set(0, 0.25, -0.35);
+            const blade = new THREE.Mesh(
+                new THREE.BoxGeometry(0.26, 0.04, 0.55),
+                new THREE.MeshLambertMaterial({ color: 0xb45309, flatShading: true })
+            );
+            blade.rotation.x = -Math.PI / 3;
+            blade.position.set(0, 0.58, -0.78);
+            paddle.add(shaft, blade);
+            paddle.visible = false;
+            this.vmGroup.add(paddle);
+            this.viewmodels.push(paddle);
+
+            // 2: Flintlock Pistol
+            const pistol = new THREE.Group();
+            const pGrip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.08, 0.22, 0.12),
+                new THREE.MeshLambertMaterial({ color: 0x78350f })
+            );
+            pGrip.rotation.x = 0.3;
+            const pBarrel = new THREE.Mesh(
+                new THREE.BoxGeometry(0.07, 0.08, 0.45),
+                new THREE.MeshLambertMaterial({ color: 0x334155 })
+            );
+            pBarrel.position.set(0, 0.11, -0.18);
+            pistol.add(pGrip, pBarrel);
+            pistol.visible = false;
+            this.vmGroup.add(pistol);
+            this.viewmodels.push(pistol);
+
+            // 3: Boomstick Shotgun
+            const shotgun = new THREE.Group();
+            const sStock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.09, 0.16, 0.4),
+                new THREE.MeshLambertMaterial({ color: 0x78350f })
+            );
+            const sBarrel = new THREE.Mesh(
+                new THREE.BoxGeometry(0.11, 0.08, 0.85),
+                new THREE.MeshLambertMaterial({ color: 0x1e293b })
+            );
+            sBarrel.position.set(0, 0.06, -0.45);
+            shotgun.add(sStock, sBarrel);
+            shotgun.visible = false;
+            this.vmGroup.add(shotgun);
+            this.viewmodels.push(shotgun);
+
+            // 4: Hunting Sniper Rifle
+            const sniper = new THREE.Group();
+            const rStock = new THREE.Mesh(
+                new THREE.BoxGeometry(0.08, 0.16, 0.45),
+                new THREE.MeshLambertMaterial({ color: 0x3f6212 })
+            );
+            const rBarrel = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.025, 0.03, 1.15, 6),
+                new THREE.MeshLambertMaterial({ color: 0x0f172a })
+            );
+            rBarrel.rotation.x = Math.PI / 2;
+            rBarrel.position.set(0, 0.06, -0.6);
+            const scope = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8),
+                new THREE.MeshLambertMaterial({ color: 0x111111 })
+            );
+            scope.rotation.x = Math.PI / 2;
+            scope.position.set(0, 0.14, -0.25);
+            sniper.add(rStock, rBarrel, scope);
+            sniper.visible = false;
+            this.vmGroup.add(sniper);
+            this.viewmodels.push(sniper);
+        }
+
+        bindEvents() {
+            const canvas = document.getElementById('game-canvas');
+
+            document.getElementById('btn-play').addEventListener('click', () => {
+                document.getElementById('start-modal').classList.add('hidden');
+                this.sfx.init();
+                this.requestLock();
+                this.addFeed('Woke up on the beach. Walk onto the pier and cast your rod!');
+            });
+
+            // PointerLock & Fallback Drag Look
+            canvas.addEventListener('mousedown', (e) => {
+                if (this.isAnyModalOpen()) return;
+                this.sfx.init();
+                if (e.button === 0) {
+                    if (document.pointerLockElement !== canvas) {
+                        this.requestLock();
+                    }
+                    this.isMouseDown = true;
+                    this.onPrimaryDown();
+                } else if (e.button === 2) {
+                    this.isRightDragging = true;
+                    this.lastMouse = { x: e.clientX, y: e.clientY };
+                }
+            });
+
+            window.addEventListener('mouseup', (e) => {
+                if (e.button === 0 && this.isMouseDown) {
+                    this.isMouseDown = false;
+                    this.onPrimaryUp();
+                } else if (e.button === 2) {
+                    this.isRightDragging = false;
+                }
+            });
+
+            canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+            window.addEventListener('mousemove', (e) => {
+                if (this.isAnyModalOpen()) return;
+                if (document.pointerLockElement === canvas) {
+                    this.yaw -= e.movementX * 0.0024;
+                    this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0024, -1.35, 1.35);
+                } else if (this.isRightDragging) {
+                    const dx = e.clientX - this.lastMouse.x;
+                    const dy = e.clientY - this.lastMouse.y;
+                    this.lastMouse = { x: e.clientX, y: e.clientY };
+                    this.yaw -= dx * 0.005;
+                    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.005, -1.35, 1.35);
+                }
+            });
+
+            // Keyboard Controls
+            window.addEventListener('keydown', (e) => {
+                this.keys[e.code] = true;
+                if (this.isAnyModalOpen()) {
+                    if (e.code === 'Escape' || e.code === 'KeyE') {
+                        this.closeModals();
+                    }
+                    return;
+                }
+
+                if (e.code === 'Digit1') this.selectSlot(0);
+                if (e.code === 'Digit2') this.selectSlot(1);
+                if (e.code === 'Digit3') this.selectSlot(2);
+                if (e.code === 'Digit4') this.selectSlot(3);
+                if (e.code === 'Digit5') this.selectSlot(4);
+                if (e.code === 'KeyE') this.handleInteract();
+                if (e.code === 'KeyM') {
+                    const m = this.sfx.toggleMute();
+                    this.addFeed(m ? 'Audio Muted' : 'Audio Unmuted');
+                }
+                if (e.code === 'Space' && this.onGround) {
+                    this.playerVel.y = 7.4;
+                    this.onGround = false;
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                this.keys[e.code] = false;
+            });
+
+            // Hotbar click
+            document.querySelectorAll('.slot').forEach(el => {
+                el.addEventListener('click', () => {
+                    this.selectSlot(Number(el.dataset.slot));
+                });
+            });
+
+            // Touch buttons
+            const touchAction = document.getElementById('touch-action');
+            touchAction.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                this.isMouseDown = true;
+                this.onPrimaryDown();
+            });
+            touchAction.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                this.isMouseDown = false;
+                this.onPrimaryUp();
+            });
+            document.getElementById('touch-interact').addEventListener('click', () => this.handleInteract());
+
+            // Modals
+            document.getElementById('btn-close-shop').addEventListener('click', () => this.closeModals());
+            document.getElementById('btn-sell-all').addEventListener('click', () => this.sellAllFish());
+            document.getElementById('btn-close-gamble').addEventListener('click', () => this.closeModals());
+
+            document.querySelectorAll('.gamble-bet-btn').forEach(btn => {
+                btn.addEventListener('click', () => this.playGamble(btn.dataset.bet));
+            });
+
+            document.getElementById('btn-keep-playing').addEventListener('click', () => {
+                document.getElementById('end-modal').classList.add('hidden');
+                this.requestLock();
+            });
+            document.getElementById('btn-restart').addEventListener('click', () => location.reload());
+        }
+
+        requestLock() {
+            const canvas = document.getElementById('game-canvas');
+            if (canvas.requestPointerLock) {
+                try { canvas.requestPointerLock(); } catch (err) {}
+            }
+        }
+
+        isAnyModalOpen() {
+            return !document.getElementById('start-modal').classList.contains('hidden') ||
+                   !document.getElementById('shop-modal').classList.contains('hidden') ||
+                   !document.getElementById('gamble-modal').classList.contains('hidden') ||
+                   !document.getElementById('end-modal').classList.contains('hidden');
+        }
+
+        closeModals() {
+            document.getElementById('shop-modal').classList.add('hidden');
+            document.getElementById('gamble-modal').classList.add('hidden');
+            this.requestLock();
+        }
+
+        selectSlot(idx) {
+            if (!this.unlockedSlots[idx]) {
+                this.addFeed('Weapon locked! Buy it at the Fish Shack.');
+                return;
+            }
+            this.activeSlot = idx;
+            document.querySelectorAll('.slot').forEach((s, i) => {
+                s.classList.toggle('active', i === idx);
+            });
+            this.viewmodels.forEach((vm, i) => {
+                vm.visible = (i === idx);
+            });
+
+            // Cancel fishing if switched away from rod
+            if (idx !== 0 && this.fishState !== 'IDLE') {
+                this.resetFishing();
+            }
+        }
+
+        // ========================================================================
+        // FISHING & COMBAT ACTIONS
+        // ========================================================================
+        onPrimaryDown() {
+            if (this.activeSlot === 0) {
+                // FISHING ROD
+                if (this.fishState === 'IDLE') {
+                    this.fishState = 'CHARGING';
+                    this.castPower = 0.1;
+                    document.getElementById('cast-meter').style.display = 'block';
+                } else if (this.fishState === 'WAITING') {
+                    this.addFeed('Reeled in early—no bite yet!');
+                    this.resetFishing();
+                } else if (this.fishState === 'BITING') {
+                    this.yankProgress++;
+                    this.sfx.playYank();
+                    this.viewmodelRecoil = 0.45;
+                    this.shakeIntensity = 0.08;
+                    if (this.yankProgress >= this.yankTarget) {
+                        this.launchCaughtFishOntoBeach();
+                    }
+                }
+            } else if (this.activeSlot === 1) {
+                // RUSTY PADDLE MELEE
+                this.swingPaddle();
+            } else {
+                // FIREARMS (2: Pistol, 3: Shotgun, 4: Sniper)
+                this.fireWeapon(this.activeSlot);
+            }
+        }
+
+        onPrimaryUp() {
+            if (this.activeSlot === 0 && this.fishState === 'CHARGING') {
+                document.getElementById('cast-meter').style.display = 'none';
+                this.launchBobber();
+            }
+        }
+
+        launchBobber() {
+            const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
+            const dist = 7 + this.castPower * 18;
+            const target = this.playerPos.clone().addScaledVector(forward, dist);
+            target.y = -0.1;
+
+            // Check if target is in the water (outside island sand radius ~15.5 around (0,6))
+            const distFromCenter = Math.hypot(target.x, target.z - 6);
+            if (distFromCenter < 15.2) {
+                this.addFeed('Cast into the WATER, not the sand!');
+                this.resetFishing();
+                return;
+            }
+
+            this.fishState = 'CASTING';
+            this.bobberFlightT = 0;
+            this.bobberStart.copy(this.playerPos);
+            this.bobberTarget.copy(target);
+            this.bobberMesh.visible = true;
+            this.lineMesh.visible = true;
+            this.sfx.playCast();
+            this.viewmodelRecoil = 0.35;
+        }
+
+        resetFishing() {
+            this.fishState = 'IDLE';
+            this.castPower = 0;
+            this.bobberMesh.visible = false;
+            this.lineMesh.visible = false;
+            document.getElementById('cast-meter').style.display = 'none';
+            document.getElementById('bite-banner').style.display = 'none';
+        }
+
+        launchCaughtFishOntoBeach() {
+            const launchOrigin = this.bobberPos.clone();
+            this.resetFishing();
+            this.sfx.playSplash();
+
+            // Pick fish species based on rod tier
+            const tier = ROD_TIERS[this.rodTier];
+            const maxIdx = Math.min(FISH_TYPES.length - 1, 3 + tier.rareBonus);
+            const species = FISH_TYPES[Math.floor(Math.random() * (maxIdx + 1))];
+            const isShiny = Math.random() < tier.shinyBonus;
+
+            this.spawnLandFish(species, launchOrigin, isShiny, true);
+            this.addFeed(`HOOKED: ${isShiny ? '★ SHINY ' : ''}${species.name}! Whack or shoot it!`);
+        }
+
+        spawnLandFish(species, spawnPos, isShiny = false, catapultToBeach = false) {
+            const group = new THREE.Group();
+            group.position.copy(spawnPos);
+
+            const bodyColor = isShiny ? 0xfacc15 : species.color;
+            const accentColor = isShiny ? 0xec4899 : species.accent;
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55 * species.scale, 0.45 * species.scale, 1.15 * species.scale),
+                new THREE.MeshLambertMaterial({ color: bodyColor, flatShading: true })
+            );
+            const tail = new THREE.Mesh(
+                new THREE.BoxGeometry(0.15 * species.scale, 0.5 * species.scale, 0.4 * species.scale),
+                new THREE.MeshLambertMaterial({ color: accentColor, flatShading: true })
+            );
+            tail.position.z = 0.72 * species.scale;
+
+            // Googly Eyes
+            [-0.22, 0.22].forEach(ex => {
+                const eye = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.11 * species.scale, 6, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                eye.position.set(ex * species.scale, 0.1 * species.scale, -0.35 * species.scale);
+                const pupil = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.05 * species.scale, 5, 5),
+                    new THREE.MeshBasicMaterial({ color: 0x111111 })
+                );
+                pupil.position.set(ex * species.scale, 0.1 * species.scale, -0.44 * species.scale);
+                group.add(eye, pupil);
+            });
+
+            group.add(body, tail);
+            this.scene.add(group);
+
+            const vel = new THREE.Vector3();
+            if (catapultToBeach) {
+                // Launch towards center of island (0, 1.5, 6)
+                const toBeach = new THREE.Vector3(
+                    (Math.random() - 0.5) * 6,
+                    0,
+                    6 + (Math.random() - 0.5) * 5
+                ).sub(spawnPos);
+                const flightTime = 1.05;
+                vel.x = toBeach.x / flightTime;
+                vel.z = toBeach.z / flightTime;
+                vel.y = 9.5;
+            }
+
+            this.landFish.push({
+                mesh: group,
+                species,
+                isShiny,
+                hp: species.hp * (isShiny ? 1.4 : 1),
+                maxHp: species.hp * (isShiny ? 1.4 : 1),
+                vel,
+                onGround: false,
+                flopTimer: 0.2,
+                attackCooldown: 0,
+                age: 0
+            });
+        }
+
+        swingPaddle() {
+            this.sfx.playPaddleBonk();
+            this.viewmodelRecoil = 0.65;
+
+            const origin = this.camera.position.clone();
+            const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+
+            // Check hits in a generous melee cone in front of player
+            let hitSomething = false;
+            for (let i = this.landFish.length - 1; i >= 0; i--) {
+                const f = this.landFish[i];
+                const toFish = f.mesh.position.clone().sub(origin);
+                const dist = toFish.length();
+                if (dist < 4.2 && toFish.normalize().dot(dir) > 0.45) {
+                    const wasAirborne = !f.onGround && f.mesh.position.y > 0.75;
+                    // Launch fish skyward so player can do a gun trick shot!
+                    f.vel.y = 9.5;
+                    f.vel.x = dir.x * 5.5;
+                    f.vel.z = dir.z * 5.5;
+                    f.onGround = false;
+                    this.damageLandFish(i, 22, wasAirborne);
+                    hitSomething = true;
+                }
+            }
+
+            if (this.boss) {
+                const toBoss = this.boss.mesh.position.clone().sub(origin);
+                if (toBoss.length() < 5.2 && toBoss.normalize().dot(dir) > 0.4) {
+                    this.damageBoss(25);
+                    hitSomething = true;
+                }
+            }
+
+            if (hitSomething) {
+                this.hitstopTimer = 0.045;
+                this.shakeIntensity = 0.12;
+            }
+        }
+
+        fireWeapon(slot) {
+            const configs = {
+                2: { kind: 'pistol', ammoCost: 1, pellets: 1, spread: 0.01, dmg: 38, recoil: 0.35, shake: 0.1 },
+                3: { kind: 'shotgun', ammoCost: 1, pellets: 6, spread: 0.11, dmg: 22, recoil: 0.65, shake: 0.24 },
+                4: { kind: 'sniper', ammoCost: 1, pellets: 1, spread: 0.001, dmg: 135, recoil: 0.75, shake: 0.28 }
+            };
+            const cfg = configs[slot];
+            if (this.ammo < cfg.ammoCost) {
+                this.addFeed('OUT OF AMMO! Buy Ammo Boxes at the Fish Shack or use Paddle [2]!');
+                this.sfx.tone('square', 140, 100, 0.08, 0.2);
+                return;
+            }
+
+            this.ammo -= cfg.ammoCost;
+            this.updateHUD();
+            this.sfx.playGunshot(cfg.kind);
+            this.viewmodelRecoil = cfg.recoil;
+            this.shakeIntensity = cfg.shake;
+
+            const origin = this.camera.position.clone();
+            const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+
+            for (let p = 0; p < cfg.pellets; p++) {
+                const dir = baseDir.clone();
+                dir.x += (Math.random() - 0.5) * cfg.spread;
+                dir.y += (Math.random() - 0.5) * cfg.spread;
+                dir.z += (Math.random() - 0.5) * cfg.spread;
+                dir.normalize();
+
+                // Spawn tracer line
+                const endPt = origin.clone().addScaledVector(dir, 45);
+                this.spawnTracer(origin.clone().addScaledVector(dir, 0.8), endPt);
+
+                // Check ray-sphere intersection against land fish
+                for (let i = this.landFish.length - 1; i >= 0; i--) {
+                    const f = this.landFish[i];
+                    const hitRadius = 0.85 * f.species.scale;
+                    if (this.raySphereHit(origin, dir, f.mesh.position, hitRadius)) {
+                        const wasAirborne = !f.onGround && f.mesh.position.y > 0.65;
+                        f.vel.y += 4.5;
+                        f.vel.addScaledVector(dir, 4.0);
+                        f.onGround = false;
+                        this.damageLandFish(i, cfg.dmg, wasAirborne);
+                        break;
+                    }
+                }
+
+                // Check Boss hit
+                if (this.boss) {
+                    if (this.raySphereHit(origin, dir, this.boss.mesh.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 2.2)) {
+                        this.damageBoss(cfg.dmg);
+                    }
+                }
+            }
+        }
+
+        raySphereHit(origin, dir, center, radius) {
+            const oc = origin.clone().sub(center);
+            const b = oc.dot(dir);
+            if (b > 0) return false;
+            const c = oc.dot(oc) - radius * radius;
+            return (b * b - c) >= 0;
+        }
+
+        spawnTracer(start, end) {
+            const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
+            const mat = new THREE.LineBasicMaterial({ color: 0xfef08a });
+            const line = new THREE.Line(geo, mat);
+            this.scene.add(line);
+            this.projectiles.push({ mesh: line, age: 0, maxAge: 0.09 });
+        }
+
+        damageLandFish(index, dmg, isTrickShot) {
+            const f = this.landFish[index];
+            f.hp -= dmg;
+
+            if (f.hp <= 0) {
+                // Fish defeated! Turn into collectable loot crate/flop on ground
+                const mult = (f.isShiny ? 3 : 1) * (isTrickShot ? 2 : 1);
+                const finalVal = Math.round(f.species.value * mult);
+
+                if (isTrickShot) {
+                    this.triggerTrickShotBanner();
+                }
+
+                this.spawnLootDrop(f.mesh.position.clone(), f.species.name, finalVal, f.isShiny, isTrickShot);
+                this.scene.remove(f.mesh);
+                this.landFish.splice(index, 1);
+                this.hitstopTimer = 0.055;
+            }
+        }
+
+        triggerTrickShotBanner() {
+            this.sfx.playTrickShot();
+            const banner = document.getElementById('trickshot-banner');
+            banner.style.display = 'block';
+            this.flashScreen('#e6c229', 0.35);
+            clearTimeout(this.trickTimer);
+            this.trickTimer = setTimeout(() => {
+                banner.style.display = 'none';
+            }, 1600);
+        }
+
+        spawnLootDrop(pos, name, value, isShiny, isTrickShot) {
+            const mesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.38, 0.65),
+                new THREE.MeshLambertMaterial({ color: isShiny ? 0xfacc15 : 0x3a9d23, flatShading: true })
+            );
+            mesh.position.set(pos.x, 0.45, pos.z);
+            this.scene.add(mesh);
+
+            this.lootDrops.push({ mesh, name, value, isShiny, isTrickShot, phase: 0 });
+            this.addFeed(`Bagged ${isTrickShot ? '[2X TRICKSHOT] ' : ''}${name} ($${value}) — walk over to collect!`);
+        }
+
+        // ========================================================================
+        // ISLAND BOSS SYSTEM
+        // ========================================================================
+        summonBoss() {
+            if (this.boss) {
+                this.addFeed('An Island Boss is already rampaging!');
+                return;
+            }
+            this.sfx.playGong();
+            this.shakeIntensity = 0.35;
+
+            const bosses = [
+                { name: 'MUTATED KING CRAB', maxHp: 450, reward: 400, color: 0xd9381e, speed: 4.5, dmg: 22 },
+                { name: 'MEGA LAND GREAT WHITE', maxHp: 750, reward: 750, color: 0x334155, speed: 5.8, dmg: 30 }
+            ];
+            const template = bosses[this.bossIndex % bosses.length];
+            this.bossIndex++;
+
+            const group = new THREE.Group();
+            group.position.set(0, 1.5, -24);
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(3.4, 2.0, 3.8),
+                new THREE.MeshLambertMaterial({ color: template.color, flatShading: true })
+            );
+            body.position.y = 1.1;
+            group.add(body);
+
+            // Giant Googly Eyes
+            [-0.85, 0.85].forEach(ex => {
+                const eye = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.42, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xffffff })
+                );
+                eye.position.set(ex, 2.1, 1.6);
+                const pupil = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.2, 6, 6),
+                    new THREE.MeshBasicMaterial({ color: 0x111111 })
+                );
+                pupil.position.set(ex, 2.1, 1.96);
+                group.add(eye, pupil);
+            });
+
+            this.scene.add(group);
+            this.boss = {
+                ...template,
+                hp: template.maxHp,
+                mesh: group,
+                vel: new THREE.Vector3(0, 8, 9),
+                attackTimer: 1.5
+            };
+
+            document.getElementById('boss-hud').style.display = 'block';
+            document.getElementById('boss-name-text').textContent = `BOSS: ${template.name}`;
+            document.getElementById('boss-hp-fill').style.width = '100%';
+            this.addFeed(`WARNING: ${template.name} HAS EMERGED FROM THE DEEP!`);
+        }
+
+        damageBoss(dmg) {
+            if (!this.boss) return;
+            this.boss.hp -= dmg;
+            const pct = Math.max(0, (this.boss.hp / this.boss.maxHp) * 100);
+            document.getElementById('boss-hp-fill').style.width = `${pct}%`;
+
+            if (this.boss.hp <= 0) {
+                this.sfx.playCash();
+                this.sfx.playTrickShot();
+                this.cash += this.boss.reward;
+                this.addFeed(`BOSS DEFEATED! Earned +$${this.boss.reward} bounty!`);
+                this.scene.remove(this.boss.mesh);
+                this.boss = null;
+                document.getElementById('boss-hud').style.display = 'none';
+                this.updateHUD();
+            }
+        }
+
+        // ========================================================================
+        // INTERACTIONS, SHOP, GAMBLING & BOAT ESCAPE
+        // ========================================================================
+        handleInteract() {
+            // Check proximity to interactables
+            for (const item of this.interactables) {
+                if (this.playerPos.distanceTo(item.pos) <= item.radius) {
+                    if (item.id === 'shop') {
+                        this.openShop();
+                    } else if (item.id === 'gamble') {
+                        this.openGamble();
+                    } else if (item.id === 'gong') {
+                        this.summonBoss();
+                    } else if (item.id === 'boat') {
+                        if (this.boatRepaired) {
+                            document.getElementById('end-modal').classList.remove('hidden');
+                        } else {
+                            this.addFeed('Hull is smashed! Buy Boat Repair Parts ($1,500) at the Fish Shack.');
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+
+        openShop() {
+            if (document.exitPointerLock) document.exitPointerLock();
+            this.renderShop();
+            document.getElementById('shop-modal').classList.remove('hidden');
+        }
+
+        sellAllFish() {
+            if (this.cooler.length === 0) {
+                this.addFeed('Your cooler is empty! Catch and whack some fish first.');
+                return;
+            }
+            const total = this.cooler.reduce((sum, item) => sum + item.value, 0);
+            const count = this.cooler.length;
+            this.cash += total;
+            this.cooler = [];
+            this.sfx.playCash();
+            this.addFeed(`Sold ${count} fish for +$${total}!`);
+            this.updateHUD();
+            this.renderShop();
+        }
+
+        renderShop() {
+            document.getElementById('shop-cash').textContent = `$${this.cash}`;
+            const coolerVal = this.cooler.reduce((s, f) => s + f.value, 0);
+            document.getElementById('shop-cooler-info').textContent = `Cooler: ${this.cooler.length} fish ($${coolerVal})`;
+
+            const items = [
+                {
+                    id: 'heal',
+                    title: 'Warm Soda & Fish Burger (+50 HP)',
+                    desc: 'Restores health after getting bitten by crabs.',
+                    cost: 20,
+                    owned: this.hp >= this.maxHp,
+                    ownedLabel: 'FULL HP',
+                    buy: () => {
+                        this.hp = Math.min(this.maxHp, this.hp + 50);
+                    }
+                },
+                {
+                    id: 'ammo',
+                    title: 'Box of Lead Slugs (+15 Ammo)',
+                    desc: 'Ammo for Flintlock, Boomstick, and Sniper.',
+                    cost: 25,
+                    owned: false,
+                    buy: () => {
+                        this.ammo += 15;
+                    }
+                },
+                {
+                    id: 'pistol',
+                    title: '[3] Flintlock Pistol',
+                    desc: 'Reliable single-shot sidearm for beach execution.',
+                    cost: 60,
+                    owned: this.unlockedSlots[2],
+                    buy: () => {
+                        this.unlockedSlots[2] = true;
+                        document.querySelector('[data-slot="2"]').classList.remove('locked');
+                        document.getElementById('slot2-sub').textContent = 'READY';
+                        this.selectSlot(2);
+                    }
+                },
+                {
+                    id: 'rod1',
+                    title: 'Fiberglass Fishing Rod',
+                    desc: 'Faster hook yanks (3 clicks) + higher Shiny fish odds.',
+                    cost: 80,
+                    owned: this.rodTier >= 1,
+                    buy: () => {
+                        this.rodTier = Math.max(this.rodTier, 1);
+                    }
+                },
+                {
+                    id: 'shotgun',
+                    title: '[4] Boomstick Shotgun',
+                    desc: '6-pellet spread blast. Incredible for airborne trick shots!',
+                    cost: 180,
+                    owned: this.unlockedSlots[3],
+                    buy: () => {
+                        this.unlockedSlots[3] = true;
+                        document.querySelector('[data-slot="3"]').classList.remove('locked');
+                        document.getElementById('slot3-sub').textContent = 'READY';
+                        this.selectSlot(3);
+                    }
+                },
+                {
+                    id: 'rod2',
+                    title: 'Pro Carbon Rod',
+                    desc: '2-click instant yank + unlocks Swordfish & Hammerheads!',
+                    cost: 250,
+                    owned: this.rodTier >= 2,
+                    buy: () => {
+                        this.rodTier = Math.max(this.rodTier, 2);
+                    }
+                },
+                {
+                    id: 'sniper',
+                    title: '[5] Hunting Sniper Rifle',
+                    desc: '135 DMG high-caliber rounds. Shreds Island Bosses.',
+                    cost: 350,
+                    owned: this.unlockedSlots[4],
+                    buy: () => {
+                        this.unlockedSlots[4] = true;
+                        document.querySelector('[data-slot="4"]').classList.remove('locked');
+                        document.getElementById('slot4-sub').textContent = 'READY';
+                        this.selectSlot(4);
+                    }
+                },
+                {
+                    id: 'boat',
+                    title: 'BOAT REPAIR PARTS (ESCAPE ISLAND)',
+                    desc: 'Fixes your wrecked speedboat to win the game!',
+                    cost: 1500,
+                    owned: this.boatRepaired,
+                    ownedLabel: 'REPAIRED',
+                    buy: () => {
+                        this.boatRepaired = true;
+                        this.closeModals();
+                        document.getElementById('end-title').textContent = 'BOAT REPAIRED!';
+                        document.getElementById('end-title').style.color = '#3a9d23';
+                        document.getElementById('end-desc').textContent =
+                            'You patched the hull, fired up the outboard engine, and conquered Clearwater Sandbar! Escape now or stay to hunt Island Bosses!';
+                        document.getElementById('end-modal').classList.remove('hidden');
+                    }
+                }
+            ];
+
+            const container = document.getElementById('shop-items-list');
+            container.innerHTML = '';
+            items.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'shop-item';
+                row.innerHTML = `
+                    <div>
+                        <div style="font-weight:bold; font-size:14px;">${item.title}</div>
+                        <div style="font-size:11px; color:#444;">${item.desc}</div>
+                    </div>
+                `;
+                const btn = document.createElement('button');
+                btn.className = 'indie-btn';
+                if (item.owned) {
+                    btn.textContent = item.ownedLabel || 'OWNED';
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = `$${item.cost}`;
+                    btn.disabled = this.cash < item.cost;
+                    btn.addEventListener('click', () => {
+                        if (this.cash >= item.cost) {
+                            this.cash -= item.cost;
+                            item.buy();
+                            this.sfx.playCash();
+                            this.updateHUD();
+                            this.renderShop();
+                        }
+                    });
+                }
+                row.appendChild(btn);
+                container.appendChild(row);
+            });
+        }
+
+        openGamble() {
+            if (document.exitPointerLock) document.exitPointerLock();
+            document.getElementById('gamble-result-text').textContent = `Your Cash: $${this.cash}`;
+            document.getElementById('gamble-modal').classList.remove('hidden');
+        }
+
+        playGamble(betType) {
+            let wager = 0;
+            if (betType === '25') wager = 25;
+            else if (betType === '100') wager = 100;
+            else if (betType === 'half') wager = Math.floor(this.cash / 2);
+
+            if (wager <= 0 || this.cash < wager) {
+                document.getElementById('gamble-result-text').textContent = 'Not enough cash for that bet!';
+                return;
+            }
+
+            this.cash -= wager;
+            this.sfx.playDice();
+            const roll = Math.floor(Math.random() * 6) + 1;
+            document.getElementById('dice-display').textContent = roll;
+
+            if (roll >= 4) {
+                const payout = wager * 2;
+                this.cash += payout;
+                this.sfx.playCash();
+                document.getElementById('gamble-result-text').innerHTML =
+                    `<span style="color:#267314;">ROLLED ${roll}! YOU WON +$${payout}! (Cash: $${this.cash})</span>`;
+            } else {
+                document.getElementById('gamble-result-text').innerHTML =
+                    `<span style="color:#d9381e;">ROLLED ${roll}! LOST -$${wager}. (Cash: $${this.cash})</span>`;
+            }
+            this.updateHUD();
+        }
+
+        damagePlayer(amount) {
+            this.hp = Math.max(0, this.hp - amount);
+            this.sfx.playHurt();
+            this.shakeIntensity = 0.25;
+            this.flashScreen('#d9381e', 0.4);
+            this.updateHUD();
+
+            if (this.hp <= 0) {
+                if (document.exitPointerLock) document.exitPointerLock();
+                document.getElementById('end-title').textContent = 'EATEN BY SEAFOOD!';
+                document.getElementById('end-title').style.color = '#d9381e';
+                document.getElementById('end-desc').textContent =
+                    'The beach wildlife got their revenge. Respawn on the beach with half your cash?';
+                document.getElementById('btn-keep-playing').textContent = 'RESPAWN ON BEACH';
+                document.getElementById('btn-keep-playing').onclick = () => {
+                    this.hp = 100;
+                    this.cash = Math.floor(this.cash * 0.5);
+                    this.playerPos.set(0, 1.8, 6);
+                    this.updateHUD();
+                    document.getElementById('end-modal').classList.add('hidden');
+                    this.requestLock();
+                };
+                document.getElementById('end-modal').classList.remove('hidden');
+            }
+        }
+
+        flashScreen(color, opacity) {
+            const el = document.getElementById('screen-flash');
+            el.style.background = color;
+            el.style.opacity = opacity;
+            setTimeout(() => { el.style.opacity = 0; }, 110);
+        }
+
+        addFeed(msg) {
+            const feed = document.getElementById('feed');
+            const div = document.createElement('div');
+            div.className = 'feed-item';
+            div.textContent = msg;
+            feed.appendChild(div);
+            if (feed.children.length > 5) feed.removeChild(feed.firstChild);
+            setTimeout(() => { if (div.parentNode) div.remove(); }, 5500);
+        }
+
+        updateHUD() {
+            document.getElementById('hp-bar-fill').style.width = `${(this.hp / this.maxHp) * 100}%`;
+            document.getElementById('hp-text').textContent = this.hp;
+            document.getElementById('cash-text').textContent = `$${this.cash}`;
+            const coolerVal = this.cooler.reduce((s, f) => s + f.value, 0);
+            document.getElementById('cooler-text').textContent = `${this.cooler.length} fish ($${coolerVal})`;
+            document.getElementById('rod-name-text').textContent = ROD_TIERS[this.rodTier].name;
+            document.getElementById('slot0-sub').textContent = `LV.${this.rodTier + 1}`;
+            document.getElementById('ammo-text').textContent = this.ammo;
+        }
+
+        // ========================================================================
+        // MAIN FRAME UPDATE LOOP
+        // ========================================================================
+        loop(now) {
+            const rawDt = Math.min(0.05, (now - this.lastTime) / 1000);
+            this.lastTime = now;
+
+            if (this.hitstopTimer > 0) {
+                this.hitstopTimer -= rawDt;
+                this.renderer.render(this.scene, this.camera);
+                requestAnimationFrame((t) => this.loop(t));
+                return;
+            }
+
+            const dt = rawDt;
+            const time = now * 0.001;
+
+            this.updatePlayer(dt, time);
+            this.updateFishing(dt, time);
+            this.updateLandFish(dt, time);
+            this.updateBoss(dt);
+            this.updateLootAndParticles(dt, time);
+            this.updateEnvironment(time);
+
+            this.renderer.render(this.scene, this.camera);
+            requestAnimationFrame((t) => this.loop(t));
+        }
+
+        updatePlayer(dt, time) {
+            // Keyboard camera fallback (Q / E)
+            if (!this.isAnyModalOpen()) {
+                if (this.keys['KeyQ']) this.yaw += 2.2 * dt;
+                if (this.keys['KeyE'] && !this.nearInteractable) this.yaw -= 2.2 * dt;
+            }
+
+            // Movement vector on XZ plane
+            const moveDir = new THREE.Vector3();
+            if (!this.isAnyModalOpen()) {
+                if (this.keys['KeyW'] || this.keys['ArrowUp']) moveDir.z -= 1;
+                if (this.keys['KeyS'] || this.keys['ArrowDown']) moveDir.z += 1;
+                if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveDir.x -= 1;
+                if (this.keys['KeyD'] || this.keys['ArrowRight']) moveDir.x += 1;
+            }
+
+            const speed = this.keys['ShiftLeft'] ? 10.5 : 6.8;
+            if (moveDir.lengthSq() > 0) {
+                moveDir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+                this.playerPos.x += moveDir.x * speed * dt;
+                this.playerPos.z += moveDir.z * speed * dt;
+            }
+
+            // Gravity & Floor Height (Pier deck vs Island Sand vs Shallow Water)
+            this.playerVel.y -= 20 * dt;
+            this.playerPos.y += this.playerVel.y * dt;
+
+            const onPier = Math.abs(this.playerPos.x) < 1.75 && this.playerPos.z < -5.8 && this.playerPos.z > -21.2;
+            const distFromIsland = Math.hypot(this.playerPos.x, this.playerPos.z - 6);
+            let floorY = 0.3;
+            if (onPier) floorY = 0.68;
+            else if (distFromIsland > 16.5) floorY = -0.35; // Wade in shallows
+
+            // Keep player from swimming out into deep abyss
+            if (distFromIsland > 23 && !onPier) {
+                const pullBack = new THREE.Vector3(0, 0, 6).sub(this.playerPos).setY(0).normalize();
+                this.playerPos.addScaledVector(pullBack, 12 * dt);
+            }
+
+            if (this.playerPos.y <= floorY + 1.55) {
+                this.playerPos.y = floorY + 1.55;
+                this.playerVel.y = 0;
+                this.onGround = true;
+            }
+
+            // Camera Transform + Screen Shake
+            this.camera.position.copy(this.playerPos);
+            if (this.shakeIntensity > 0) {
+                this.camera.position.x += (Math.random() - 0.5) * this.shakeIntensity;
+                this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity;
+                this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 1.4);
+            }
+            this.camera.rotation.y = this.yaw;
+            this.camera.rotation.x = this.pitch;
+
+            // Viewmodel Bob & Recoil
+            const walkBob = moveDir.lengthSq() > 0 && this.onGround ? Math.sin(time * 12) * 0.025 : 0;
+            this.viewmodelRecoil = Math.max(0, this.viewmodelRecoil - dt * 2.8);
+            this.vmGroup.position.set(
+                0.45,
+                -0.38 + walkBob + this.viewmodelRecoil * 0.12,
+                -0.75 + this.viewmodelRecoil * 0.25
+            );
+            this.vmGroup.rotation.x = this.viewmodelRecoil * 0.7;
+
+            // Check Interactable Prompts
+            let foundPrompt = null;
+            for (const item of this.interactables) {
+                if (this.playerPos.distanceTo(item.pos) <= item.radius) {
+                    foundPrompt = item.prompt;
+                    break;
+                }
+            }
+            this.nearInteractable = !!foundPrompt;
+            const promptEl = document.getElementById('interact-prompt');
+            if (foundPrompt) {
+                promptEl.textContent = foundPrompt;
+                promptEl.style.display = 'block';
+            } else {
+                promptEl.style.display = 'none';
+            }
+        }
+
+        updateFishing(dt, time) {
+            if (this.fishState === 'CHARGING') {
+                this.castPower = Math.min(1, this.castPower + dt * 1.15);
+                document.getElementById('cast-bar-fill').style.width = `${Math.round(this.castPower * 100)}%`;
+            } else if (this.fishState === 'CASTING') {
+                this.bobberFlightT += dt * 1.8;
+                if (this.bobberFlightT >= 1) {
+                    this.bobberPos.copy(this.bobberTarget);
+                    this.fishState = 'WAITING';
+                    this.waitTimer = 1.4 + Math.random() * 2.2;
+                    this.sfx.playSplash();
+                } else {
+                    const t = this.bobberFlightT;
+                    this.bobberPos.lerpVectors(this.bobberStart, this.bobberTarget, t);
+                    this.bobberPos.y += Math.sin(t * Math.PI) * 3.2;
+                }
+            } else if (this.fishState === 'WAITING') {
+                this.bobberPos.y = -0.1 + Math.sin(time * 5) * 0.05;
+                this.waitTimer -= dt;
+                if (this.waitTimer <= 0) {
+                    this.fishState = 'BITING';
+                    this.yankProgress = 0;
+                    this.yankTarget = ROD_TIERS[this.rodTier].yankNeeded;
+                    this.biteTimeout = 3.2;
+                    this.sfx.playBite();
+                    document.getElementById('bite-banner').style.display = 'block';
+                }
+            } else if (this.fishState === 'BITING') {
+                this.bobberPos.y = -0.28 + Math.sin(time * 28) * 0.08;
+                this.biteTimeout -= dt;
+                if (this.biteTimeout <= 0) {
+                    this.addFeed('The fish stole your bait! Mash Left-Click faster next time.');
+                    this.resetFishing();
+                }
+            }
+
+            if (this.bobberMesh.visible) {
+                this.bobberMesh.position.copy(this.bobberPos);
+                const tipWorld = this.rodTipLocal.clone().applyMatrix4(this.vmGroup.matrixWorld);
+                const posArr = this.lineMesh.geometry.attributes.position.array;
+                posArr[0] = tipWorld.x; posArr[1] = tipWorld.y; posArr[2] = tipWorld.z;
+                posArr[3] = this.bobberPos.x; posArr[4] = this.bobberPos.y; posArr[5] = this.bobberPos.z;
+                this.lineMesh.geometry.attributes.position.needsUpdate = true;
+            }
+        }
+
+        updateLandFish(dt, time) {
+            for (let i = this.landFish.length - 1; i >= 0; i--) {
+                const f = this.landFish[i];
+                f.age += dt;
+                f.attackCooldown = Math.max(0, f.attackCooldown - dt);
+
+                // Gravity
+                f.vel.y -= 19 * dt;
+                f.mesh.position.addScaledVector(f.vel, dt);
+
+                const groundY = 0.35 * f.species.scale;
+                if (f.mesh.position.y <= groundY) {
+                    f.mesh.position.y = groundY;
+                    if (!f.onGround && f.vel.y < -3) {
+                        this.sfx.playFlop();
+                    }
+                    f.onGround = true;
+                    f.vel.set(0, 0, 0);
+                }
+
+                // Slapstick Flop Impulse
+                f.flopTimer -= dt;
+                if (f.onGround && f.flopTimer <= 0) {
+                    f.flopTimer = 0.45 + Math.random() * 0.45;
+                    f.onGround = false;
+                    f.vel.y = f.species.flopForce;
+
+                    let moveDir = new THREE.Vector3();
+                    if (f.species.hostile) {
+                        // Charge toward player!
+                        moveDir.subVectors(this.playerPos, f.mesh.position).setY(0).normalize();
+                    } else {
+                        // Hop away from island center toward the ocean to escape!
+                        moveDir.subVectors(f.mesh.position, new THREE.Vector3(0, 0, 6)).setY(0).normalize();
+                        moveDir.x += (Math.random() - 0.5) * 0.6;
+                        moveDir.z += (Math.random() - 0.5) * 0.6;
+                        moveDir.normalize();
+                    }
+                    f.vel.x = moveDir.x * f.species.speed;
+                    f.vel.z = moveDir.z * f.species.speed;
+                    f.mesh.lookAt(f.mesh.position.x + moveDir.x, f.mesh.position.y, f.mesh.position.z + moveDir.z);
+                }
+
+                // Wiggle tail & roll mid-air
+                f.mesh.rotation.z = Math.sin(time * 22 + i) * 0.45;
+
+                // Hostile Bite Attack
+                if (f.species.hostile && f.attackCooldown <= 0) {
+                    if (f.mesh.position.distanceTo(this.playerPos) < 1.85) {
+                        f.attackCooldown = 1.1;
+                        this.damagePlayer(f.species.damage);
+                        this.addFeed(`OUCH! ${f.species.name} bit you (-${f.species.damage} HP)!`);
+                    }
+                }
+
+                // Passive Fish Escape back into Ocean
+                const distFromIsland = Math.hypot(f.mesh.position.x, f.mesh.position.z - 6);
+                if (!f.species.hostile && f.age > 2.2 && distFromIsland > 16.8) {
+                    this.sfx.playSplash();
+                    this.addFeed(`${f.species.name} flopped back into the sea!`);
+                    this.scene.remove(f.mesh);
+                    this.landFish.splice(i, 1);
+                }
+            }
+        }
+
+        updateBoss(dt) {
+            if (!this.boss) return;
+            const b = this.boss;
+            b.vel.y -= 18 * dt;
+            b.mesh.position.addScaledVector(b.vel, dt);
+
+            if (b.mesh.position.y <= 0.3) {
+                b.mesh.position.y = 0.3;
+                b.vel.set(0, 0, 0);
+            }
+
+            b.attackTimer -= dt;
+            if (b.mesh.position.y <= 0.35 && b.attackTimer <= 0) {
+                b.attackTimer = 1.6;
+                const toPlayer = this.playerPos.clone().sub(b.mesh.position).setY(0).normalize();
+                b.vel.set(toPlayer.x * b.speed * 1.4, 8.5, toPlayer.z * b.speed * 1.4);
+                b.mesh.lookAt(this.playerPos.x, 0.3, this.playerPos.z);
+            }
+
+            if (b.mesh.position.distanceTo(this.playerPos) < 2.8 && b.attackTimer > 1.2) {
+                b.attackTimer = 1.1;
+                this.damagePlayer(b.dmg);
+                this.addFeed(`${b.name} SLAMMED YOU (-${b.dmg} HP)!`);
+            }
+        }
+
+        updateLootAndParticles(dt, time) {
+            // Collect bagged fish crates when player walks near
+            for (let i = this.lootDrops.length - 1; i >= 0; i--) {
+                const drop = this.lootDrops[i];
+                drop.mesh.rotation.y += dt * 2.5;
+                drop.mesh.position.y = 0.45 + Math.sin(time * 5 + i) * 0.1;
+
+                if (this.playerPos.distanceTo(drop.mesh.position) < 2.2) {
+                    this.cooler.push({ name: drop.name, value: drop.value });
+                    this.sfx.playYank();
+                    this.updateHUD();
+                    this.scene.remove(drop.mesh);
+                    this.lootDrops.splice(i, 1);
+                }
+            }
+
+            // Bullet tracers
+            for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                const p = this.projectiles[i];
+                p.age += dt;
+                if (p.age >= p.maxAge) {
+                    this.scene.remove(p.mesh);
+                    this.projectiles.splice(i, 1);
+                }
+            }
+        }
+
+        updateEnvironment(time) {
+            // Animate ocean waves & spinning gamble die
+            this.oceanMesh.position.y = -0.15 + Math.sin(time * 2.2) * 0.06;
+            if (this.worldDie) {
+                this.worldDie.rotation.y = time * 1.8;
+                this.worldDie.rotation.x = Math.sin(time * 2.4) * 0.4;
+            }
+            if (this.npcMesh) {
+                this.npcMesh.rotation.z = Math.sin(time * 3.5) * 0.08;
+            }
+        }
+    }
+
+    window.onload = () => {
+        window.game = new HowToFishGame();
+    };
+    </script>
+</body>
